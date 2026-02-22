@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -83,6 +84,29 @@ class WindowController {
   Future<void> show() => _callWindowMethod('window_show', {});
 
   Future<void> hide() => _callWindowMethod('window_hide', {});
+
+  Future<void> focus() => _callWindowMethod('window_focus', {});
+
+  Future<void> setFrame(Rect rect) => _callWindowMethod('window_setFrame', {
+        'x': rect.left,
+        'y': rect.top,
+        'w': rect.width,
+        'h': rect.height,
+      });
+
+  Future<Rect?> getFrame() async {
+    assert(windowId.isNotEmpty, 'windowId is empty');
+    final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'window_getFrame',
+      {'windowId': windowId},
+    );
+    if (result == null) return null;
+    final x = (result['x'] as num?)?.toDouble() ?? 0.0;
+    final y = (result['y'] as num?)?.toDouble() ?? 0.0;
+    final w = (result['w'] as num?)?.toDouble() ?? 0.0;
+    final h = (result['h'] as num?)?.toDouble() ?? 0.0;
+    return Rect.fromLTWH(x, y, w, h);
+  }
 
   @optionalTypeArgs
   Future<T?> invokeMethod<T>(String method, [dynamic arguments]) =>

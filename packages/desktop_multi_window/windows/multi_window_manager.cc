@@ -1,6 +1,8 @@
 #include "multi_window_manager.h"
 
 #include <rpc.h>
+#include <shellscalingapi.h>
+#pragma comment(lib, "shcore.lib")
 #include <iomanip>
 #include <memory>
 #include <random>
@@ -49,8 +51,22 @@ std::string MultiWindowManager::Create(const flutter::EncodableMap* args) {
   auto flutter_window = std::make_unique<FlutterWindow>(window_id, config);
 
   std::wstring title = L"";
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(800, 600);
+
+  // DPI-aware initial origin/size from WindowConfiguration
+  POINT cursor_point = {0, 0};
+  ::GetCursorPos(&cursor_point);
+  HMONITOR monitor = ::MonitorFromPoint(cursor_point, MONITOR_DEFAULTTONEAREST);
+  UINT dpi = ::GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, nullptr, nullptr) == S_OK
+      ? [&]() { UINT dx = 96, dy = 96; ::GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dx, &dy); return dx; }()
+      : 96;
+  double scale = dpi / 96.0;
+
+  Win32Window::Point origin(
+      config.has_position ? static_cast<int>(config.x * scale) : 10,
+      config.has_position ? static_cast<int>(config.y * scale) : 10);
+  Win32Window::Size size(
+      config.has_size ? static_cast<int>(config.width * scale) : 800,
+      config.has_size ? static_cast<int>(config.height * scale) : 600);
 
   if (!flutter_window->Create(title, origin, size)) {
     std::cerr << "Failed to create window." << std::endl;

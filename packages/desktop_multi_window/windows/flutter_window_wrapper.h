@@ -51,6 +51,55 @@ class FlutterWindowWrapper {
         ::ShowWindow(hwnd_, SW_HIDE);
       }
       result->Success();
+    } else if (method == "window_focus") {
+      if (hwnd_) {
+        ::SetForegroundWindow(hwnd_);
+        ::SetFocus(hwnd_);
+      }
+      result->Success();
+    } else if (method == "window_setFrame") {
+      if (hwnd_ && arguments) {
+        auto x_it = arguments->find(flutter::EncodableValue("x"));
+        auto y_it = arguments->find(flutter::EncodableValue("y"));
+        auto w_it = arguments->find(flutter::EncodableValue("w"));
+        auto h_it = arguments->find(flutter::EncodableValue("h"));
+        if (x_it != arguments->end() && y_it != arguments->end() &&
+            w_it != arguments->end() && h_it != arguments->end()) {
+          double x = std::get<double>(x_it->second);
+          double y = std::get<double>(y_it->second);
+          double w = std::get<double>(w_it->second);
+          double h = std::get<double>(h_it->second);
+          UINT dpi = ::GetDpiForWindow(hwnd_);
+          double scale = (dpi > 0) ? dpi / 96.0 : 1.0;
+          ::SetWindowPos(hwnd_, NULL,
+              static_cast<int>(x * scale),
+              static_cast<int>(y * scale),
+              static_cast<int>(w * scale),
+              static_cast<int>(h * scale),
+              SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+      }
+      result->Success();
+    } else if (method == "window_getFrame") {
+      if (hwnd_) {
+        RECT rect;
+        if (::GetWindowRect(hwnd_, &rect)) {
+          UINT dpi = ::GetDpiForWindow(hwnd_);
+          double scale = (dpi > 0) ? dpi / 96.0 : 1.0;
+          flutter::EncodableMap resultMap;
+          resultMap[flutter::EncodableValue("x")] =
+              flutter::EncodableValue(rect.left / scale);
+          resultMap[flutter::EncodableValue("y")] =
+              flutter::EncodableValue(rect.top / scale);
+          resultMap[flutter::EncodableValue("w")] =
+              flutter::EncodableValue((rect.right - rect.left) / scale);
+          resultMap[flutter::EncodableValue("h")] =
+              flutter::EncodableValue((rect.bottom - rect.top) / scale);
+          result->Success(flutter::EncodableValue(resultMap));
+          return;
+        }
+      }
+      result->Success(flutter::EncodableValue());
     } else {
       result->Error("-1", "unknown method: " + method);
     }
